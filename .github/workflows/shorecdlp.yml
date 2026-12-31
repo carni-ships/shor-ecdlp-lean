@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     steps:
       - name: Checkout repository
@@ -30,8 +30,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Cache elan, Mathlib, and Lake artifacts
-        uses: actions/cache@v4
+      - name: Restore elan, Mathlib, and Lake setup cache
+        id: cache-setup
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.elan
@@ -39,15 +40,27 @@ jobs:
             .lake/packages
             .lake/build
             .lake/trusted-oleans.sha256
-          key: lean-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-setup-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
           restore-keys: |
-            lean-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-setup-${{ runner.os }}-
 
       - name: Run challenge setup
         run: |
           chmod +x setup.sh benchmark.sh
           ./setup.sh
           df -h
+
+      - name: Save setup cache
+        if: steps.cache-setup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.elan
+            ~/.cache/mathlib
+            .lake/packages
+            .lake/build
+            .lake/trusted-oleans.sha256
+          key: lean-setup-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
 
       - name: Run benchmark and verification
         run: |
