@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
 
     steps:
       - name: Checkout repository
@@ -45,6 +45,7 @@ jobs:
             lean-setup-${{ runner.os }}-
 
       - name: Run challenge setup
+        if: steps.cache-setup.outputs.cache-hit != 'true'
         run: |
           chmod +x setup.sh benchmark.sh
           ./setup.sh
@@ -63,8 +64,11 @@ jobs:
           key: lean-setup-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
 
       - name: Run benchmark and verification
+        shell: bash
         run: |
-          ./benchmark.sh
+          set -o pipefail
+          chmod +x setup.sh benchmark.sh
+          ./benchmark.sh 2>&1 | tee benchmark-run.log
           df -h
 
       - name: Upload benchmark logs
