@@ -4978,7 +4978,9 @@ private theorem joint_error18_256_207_tight_opt : Trim18.account26 256 0 + Trim1
   have hp27 : Trim18.potential26 (25 + 2) = Trim18.unit26 := by norm_num [Trim18.potential26, Trim18.unit26]
   rw [hp27] at h1 h2
   norm_num only [Nat.cast_ofNat] at h1 h2
-  have hu : (409 + 1 / 524288 : ℝ) * Trim18.unit26 ≤ 191467 / 10000000000 := by norm_num [Trim18.unit26]
+  rw [show 25 + 231 + 2 = 258 by decide] at hp1
+  rw [show 25 + 182 + 2 = 209 by decide] at hp2
+  have hu : (409 + 1 / 262144 : ℝ) * Trim18.unit26 ≤ 191467 / 10000000000 := by norm_num [Trim18.unit26]
   linarith
 
 theorem source27Cat_costOpt_opt : costOpt ShorECDLP.Entrant.Schedule27.rawEntry27Cat.program ≤ 240153 / 10000000000 := by
