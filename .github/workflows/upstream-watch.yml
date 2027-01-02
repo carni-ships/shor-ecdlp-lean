@@ -1,0 +1,66 @@
+name: Upstream #1 Watch
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Compare fork bounds vs upstream Layr-Labs/shor-ecdlp-lean
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          UP_JSON=$(gh api repos/Layr-Labs/shor-ecdlp-lean/commits/master)
+          UP_MAIN=$(gh api -H "Accept: application/vnd.github.raw" repos/Layr-Labs/shor-ecdlp-lean/contents/ShorECDLP/Submission/Entrant/Main.lean?ref=master)
+          export UP_JSON UP_MAIN
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          def parse_bounds(text):
+              m = re.search(
+                  r"namespace ShorECDLP\.Entrant\b.*?def bounds\s*:\s*Bounds\s*:=\s*⟨\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*⟩",
+                  text,
+                  re.S,
+              )
+              return tuple(map(int, m.groups())) if m else None
+
+          commit = json.loads(os.environ["UP_JSON"])
+          sha = commit["sha"][:7]
+          msg = commit["commit"]["message"].splitlines()[0]
+          date = commit["commit"]["committer"]["date"]
+
+          up_b = parse_bounds(os.environ["UP_MAIN"])
+          fork_b = parse_bounds(Path("ShorECDLP/Submission/Entrant/Main.lean").read_text(encoding="utf-8"))
+
+          lines = [
+              "### Upstream #1 Watch (`Layr-Labs/shor-ecdlp-lean`)",
+              "",
+              f"- **Latest upstream commit:** `{sha}` ({date}) — {msg}",
+          ]
+          if up_b and fork_b:
+              up_s = up_b[0] * up_b[1]
+              fk_s = fork_b[0] * fork_b[1]
+              delta = fk_s - up_s
+              lines.extend([
+                  "",
+                  "| Repo | Qubits | T-Model | Score (`Q × T`) |",
+                  "| :--- | ---: | ---: | ---: |",
+                  f"| Upstream (`{sha}`) | `{up_b[0]:,}` | `{up_b[1]:,}` | `{up_s:,}` |",
+                  f"| This fork | `{fork_b[0]:,}` | `{fork_b[1]:,}` | `{fk_s:,}` |",
+                  "",
+                  f"**Delta (fork − upstream):** `{delta:+,}`"
+                  + (" (ahead!)" if delta < 0 else " (behind — sync needed)" if delta > 0 else " (tied)"),
+              ])
+          out = "\n".join(lines) + "\n"
+          print(out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(out)
+          PY
