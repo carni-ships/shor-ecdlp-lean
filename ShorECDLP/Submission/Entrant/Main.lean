@@ -7265,17 +7265,17 @@ theorem dropN25_reindex {n m s e : Nat} (f : Fin n → Fin m) (k : Nat) (p : Str
       | zero => rfl
       | succ k =>
         by_cases hg : extraGate25 g = true
-        · simp [reindexStraight, dropN25, hg, ih]
+        · simp [reindexStraight, reindexGate, dropN25, hg, ih]
         · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
-          simp [reindexStraight, dropN25, hgf, ih]
+          simp [reindexStraight, reindexGate, dropN25, hgf, ih]
     | whenBit r v g =>
       cases k with
       | zero => rfl
       | succ k =>
         by_cases hg : extraGate25 g = true
-        · simp [reindexStraight, dropN25, hg, ih]
+        · simp [reindexStraight, reindexGate, dropN25, hg, ih]
         · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
-          simp [reindexStraight, dropN25, hgf, ih]
+          simp [reindexStraight, reindexGate, dropN25, hgf, ih]
 
 theorem dropN25_append {n s m e : Nat} (k : Nat) (p : Straight n s m) (q : Straight n m e) :
     dropN25 k (p.append q) = (dropN25 k p).append (dropN25 (k - extraCount25 p) q) := by
