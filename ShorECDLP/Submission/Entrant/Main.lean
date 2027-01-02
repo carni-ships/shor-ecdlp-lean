@@ -7124,7 +7124,219 @@ theorem dropN25_expectation_sqrt {n s e} (k : Nat) (read : ConstantBit n → Boo
           simpa only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, expectation,
             TemplateGate.instantiate] using hi
 
+/-! ## Drop25 count & composition lemmas (preparing `dropN25 293` -> `T = 135,642,699`). -/
 
+def extraCount25 {n s e : Nat} : Straight n s e → Nat
+  | .done => 0
+  | .gate (.literal g) p => (if extraGate25 g then 1 else 0) + extraCount25 p
+  | .gate (.whenBit _ _ g) p => (if extraGate25 g then 1 else 0) + extraCount25 p
+  | .recordGate _ _ g p => (if extraGate25 g then 1 else 0) + extraCount25 p
+  | .measure _ p => extraCount25 p
+
+theorem extraGate25_optDrop_false (g : Gate) (h : extraGate25 g = true) : optDrop g = false := by
+  cases g with
+  | P d k w =>
+    simp only [extraGate25, decide_eq_true_eq] at h
+    subst h
+    simp [optDrop, largePhase, selGate]
+  | _ => simp [extraGate25] at h
+
+theorem extraGate25_extraGate_false (g : Gate) (h : extraGate25 g = true) : extraGate g = false := by
+  cases g with
+  | P d k w =>
+    simp only [extraGate25, decide_eq_true_eq] at h
+    subst h
+    simp [extraGate]
+  | _ => simp [extraGate25] at h
+
+theorem extraCount25_trimOpt {n s e : Nat} (p : Straight n s e) :
+    extraCount25 (trimOpt p) = extraCount25 p := by
+  induction p with
+  | done => rfl
+  | measure w p ih => simpa [trimOpt, extraCount25] using ih
+  | recordGate i v g p ih =>
+    by_cases hg : extraGate25 g = true
+    · have ho := extraGate25_optDrop_false g hg
+      simp [trimOpt, extraCount25, hg, ho, ih]
+    · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+      by_cases ho : optDrop g = true
+      · simp [trimOpt, extraCount25, hgf, ho, ih]
+      · have hof : optDrop g = false := Bool.eq_false_iff.mpr ho
+        simp [trimOpt, extraCount25, hgf, hof, ih]
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      by_cases hg : extraGate25 g = true
+      · have ho := extraGate25_optDrop_false g hg
+        simp [trimOpt, extraCount25, hg, ho, ih]
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        by_cases ho : optDrop g = true
+        · simp [trimOpt, extraCount25, hgf, ho, ih]
+        · have hof : optDrop g = false := Bool.eq_false_iff.mpr ho
+          simp [trimOpt, extraCount25, hgf, hof, ih]
+    | whenBit r v g =>
+      by_cases hg : extraGate25 g = true
+      · have ho := extraGate25_optDrop_false g hg
+        simp [trimOpt, extraCount25, hg, ho, ih]
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        by_cases ho : optDrop g = true
+        · simp [trimOpt, extraCount25, hgf, ho, ih]
+        · have hof : optDrop g = false := Bool.eq_false_iff.mpr ho
+          simp [trimOpt, extraCount25, hgf, hof, ih]
+
+theorem extraCount25_dropN {n s e : Nat} (k : Nat) (p : Straight n s e) :
+    extraCount25 (dropN k p) = extraCount25 p := by
+  induction p generalizing k with
+  | done => cases k <;> rfl
+  | measure w p ih =>
+    cases k with
+    | zero => rfl
+    | succ k => simpa [dropN, extraCount25] using ih (k + 1)
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => rfl
+    | succ k =>
+      by_cases hg : extraGate g = true
+      · have h25 : extraGate25 g = false := by
+          cases g with
+          | P d kk w =>
+            simp only [extraGate, Bool.and_eq_true, decide_eq_true_eq] at hg
+            simp [extraGate25, hg.1]
+          | _ => simp [extraGate] at hg
+        simp [dropN, extraCount25, hg, h25, ih k]
+      · have hgf : extraGate g = false := Bool.eq_false_iff.mpr hg
+        simp [dropN, extraCount25, hgf, ih (k + 1)]
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => rfl
+      | succ k =>
+        by_cases hg : extraGate g = true
+        · have h25 : extraGate25 g = false := by
+            cases g with
+            | P d kk w =>
+              simp only [extraGate, Bool.and_eq_true, decide_eq_true_eq] at hg
+              simp [extraGate25, hg.1]
+            | _ => simp [extraGate] at hg
+          simp [dropN, extraCount25, hg, h25, ih k]
+        · have hgf : extraGate g = false := Bool.eq_false_iff.mpr hg
+          simp [dropN, extraCount25, hgf, ih (k + 1)]
+    | whenBit r v g =>
+      cases k with
+      | zero => rfl
+      | succ k =>
+        by_cases hg : extraGate g = true
+        · have h25 : extraGate25 g = false := by
+            cases g with
+            | P d kk w =>
+              simp only [extraGate, Bool.and_eq_true, decide_eq_true_eq] at hg
+              simp [extraGate25, hg.1]
+            | _ => simp [extraGate] at hg
+          simp [dropN, extraCount25, hg, h25, ih k]
+        · have hgf : extraGate g = false := Bool.eq_false_iff.mpr hg
+          simp [dropN, extraCount25, hgf, ih (k + 1)]
+
+theorem extraCount25_append {n s m e : Nat} (p : Straight n s m) (q : Straight n m e) :
+    extraCount25 (p.append q) = extraCount25 p + extraCount25 q := by
+  induction p with
+  | done => simp [Straight.append, extraCount25]
+  | gate g p ih => cases g <;> simp [Straight.append, extraCount25, ih, Nat.add_assoc]
+  | recordGate => simp_all [Straight.append, extraCount25, Nat.add_assoc]
+  | measure => simp_all [Straight.append, extraCount25]
+
+theorem dropN25_reindex {n m s e : Nat} (f : Fin n → Fin m) (k : Nat) (p : Straight n s e) :
+    dropN25 k (reindexStraight f p) = reindexStraight f (dropN25 k p) := by
+  induction p generalizing k with
+  | done => cases k <;> rfl
+  | measure w p ih => cases k <;> simp [reindexStraight, dropN25, ih]
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => rfl
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simp [reindexStraight, dropN25, hg, ih]
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp [reindexStraight, dropN25, hgf, ih]
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp [reindexStraight, dropN25, hg, ih]
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp [reindexStraight, dropN25, hgf, ih]
+    | whenBit r v g =>
+      cases k with
+      | zero => rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp [reindexStraight, dropN25, hg, ih]
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp [reindexStraight, dropN25, hgf, ih]
+
+theorem dropN25_append {n s m e : Nat} (k : Nat) (p : Straight n s m) (q : Straight n m e) :
+    dropN25 k (p.append q) = (dropN25 k p).append (dropN25 (k - extraCount25 p) q) := by
+  induction p generalizing k with
+  | done =>
+    cases k with
+    | zero => simp [Straight.append, dropN25_zero, extraCount25]
+    | succ k => simp [Straight.append, dropN25, extraCount25, dropN25_zero]
+  | measure w p ih =>
+    cases k with
+    | zero => simp [Straight.append, dropN25_zero]
+    | succ k => simp [Straight.append, dropN25, extraCount25, ih]
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => simp [Straight.append, dropN25_zero]
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simp only [Straight.append, dropN25, extraCount25, hg, ↓reduceIte]
+        have hsub : (k + 1) - (1 + extraCount25 p) = k - extraCount25 p := by omega
+        rw [hsub]
+        exact ih k q
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp [Straight.append, dropN25, extraCount25, hgf, ih]
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => simp [Straight.append, dropN25_zero]
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [Straight.append, dropN25, extraCount25, hg, ↓reduceIte]
+          have hsub : (k + 1) - (1 + extraCount25 p) = k - extraCount25 p := by omega
+          rw [hsub]
+          exact ih k q
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp [Straight.append, dropN25, extraCount25, hgf, ih]
+    | whenBit r v g =>
+      cases k with
+      | zero => simp [Straight.append, dropN25_zero]
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [Straight.append, dropN25, extraCount25, hg, ↓reduceIte]
+          have hsub : (k + 1) - (1 + extraCount25 p) = k - extraCount25 p := by omega
+          rw [hsub]
+          exact ih k q
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp [Straight.append, dropN25, extraCount25, hgf, ih]
+
+theorem dropN25_literals_false {n s e : Nat} (k : Nat) (gs : Circuit) (p : Straight n s e)
+    (h : ∀ g ∈ gs, extraGate25 g = false) :
+    dropN25 k (AndGadget.literals gs p) = AndGadget.literals gs (dropN25 k p) := by
+  induction gs with
+  | nil => rfl
+  | cons g gs ih =>
+    cases k with
+    | zero => simp [dropN25_zero]
+    | succ k =>
+      change dropN25 (k + 1) (.gate (.literal g) (AndGadget.literals gs p)) =
+        .gate (.literal g) (AndGadget.literals gs (dropN25 (k + 1) p))
+      simp [dropN25, h g List.mem_cons_self,
+        ih (fun x hx => h x (List.mem_cons_of_mem _ hx))]
 end
 end ShorECDLP.Entrant.Opt
 
