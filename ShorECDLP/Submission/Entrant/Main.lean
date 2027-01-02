@@ -7337,6 +7337,65 @@ theorem dropN25_literals_false {n s e : Nat} (k : Nat) (gs : Circuit) (p : Strai
         .gate (.literal g) (AndGadget.literals gs (dropN25 (k + 1) p))
       simp [dropN25, h g List.mem_cons_self,
         ih (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+theorem extra_step25_arith (k len : Nat) :
+    (if k = 25 then (1 : Nat) else 0) +
+      (if k + 1 ≤ 25 ∧ 25 < k + 1 + len then 1 else 0) =
+    (if k ≤ 25 ∧ 25 < k + (len + 1) then 1 else 0) := by
+  split_ifs <;> omega
+
+theorem extraCount25_feedback {n s e : Nat} (dir : PhaseDir) (w : Wire) (indices : List (Fin s))
+    (k : Nat) (next : Straight n s e) :
+    extraCount25 (feedbackProgram dir w indices k next) =
+      extraCount25 next +
+        (if decide (k ≤ 25 ∧ 25 < k + indices.length) then 1 else 0) := by
+  induction indices generalizing k with
+  | nil =>
+    simp only [feedbackProgram, List.length_nil, add_zero]
+    have : ¬ (k ≤ 25 ∧ 25 < k + 0) := by omega
+    simp [this]
+  | cons i is ih =>
+    simp only [feedbackProgram, extraCount25, List.length_cons]
+    rw [ih (k + 1)]
+    simp only [extraGate25, decide_eq_true_eq]
+    rw [← add_assoc, add_comm (if k = 25 then (1 : Nat) else 0) (extraCount25 next), add_assoc]
+    exact congrArg (extraCount25 next + ·) (extra_step25_arith k is.length)
+
+def extraCount25Fourier : List Wire → Nat → Nat
+  | [], _ => 0
+  | _ :: ws, p => (if decide (24 ≤ p) then 1 else 0) + extraCount25Fourier ws (p + 1)
+
+def extraCount25Axis {n : Nat} : List (Single.Window n) → Nat → Nat
+  | [], _ => 0
+  | w :: ws, p => extraCount25Fourier w.wires p + extraCount25Axis ws (p + w.wires.length)
+
+theorem extraCount25_cast {n s e1 e2 : Nat} (he : e1 = e2) (p : Straight n s e1) :
+    extraCount25 (castFinish he p) = extraCount25 p := by
+  subst he; rfl
+
+theorem extraCount25_fourier (n : Nat) (dir : PhaseDir) (ws : List Wire)
+    (start : Nat) (prior : List (Fin start)) :
+    extraCount25 (fourierProgram n dir ws start prior) = extraCount25Fourier ws prior.length := by
+  induction ws generalizing start prior with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [fourierProgram, extraCount25_cast, extraCount25_feedback, extraCount25]
+    have hlen : (Fin.last start :: prior.map Fin.castSucc).length = prior.length + 1 := by simp
+    rw [ih (start + 1) (Fin.last start :: prior.map Fin.castSucc), hlen]
+    simp only [extraCount25Fourier]
+    have hcond : decide (2 ≤ 25 ∧ 25 < 2 + prior.length) = decide (24 ≤ prior.length) := by
+      by_cases h : 24 ≤ prior.length
+      · rw [decide_eq_true_iff.mpr (by omega), decide_eq_true_iff.mpr h]
+      · rw [decide_eq_false_iff_not.mpr (by omega), decide_eq_false_iff_not.mpr h]
+    rw [hcond]
+    simp [add_comm]
+
+theorem extraCount25Axis_left :
+    extraCount25Axis ShorECDLP.Entrant.Schedule27.leftWins27Cat 0 = 232 := by
+  decide
+
+theorem extraCount25Axis_right :
+    extraCount25Axis ShorECDLP.Entrant.Schedule27.rightWins27Cat 0 = 183 := by
+  decide
 end
 end ShorECDLP.Entrant.Opt
 
