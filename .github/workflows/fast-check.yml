@@ -3,8 +3,14 @@ name: Fast Incremental Check
 on:
   push:
     branches: [master, main]
+    paths:
+      - "ShorECDLP/Submission/Entrant/**"
+      - ".github/workflows/fast-check.yml"
   pull_request:
     branches: [master, main]
+    paths:
+      - "ShorECDLP/Submission/Entrant/**"
+      - ".github/workflows/fast-check.yml"
   workflow_dispatch:
     inputs:
       submit:
@@ -58,15 +64,16 @@ jobs:
           chmod +x setup.sh
           ./setup.sh
 
-      - name: Restore incremental Entrant cache
+      - name: Restore incremental Entrant deps cache
+        id: cache-entrant
         uses: actions/cache/restore@v4
         with:
           path: |
             .lake/build/lib/lean/ShorECDLP/Submission/Entrant
             .lake/build/ir/ShorECDLP/Submission/Entrant
-          key: lean-entrant-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean') }}
+          key: lean-entrant-deps-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean') }}
           restore-keys: |
-            lean-entrant-${{ runner.os }}-
+            lean-entrant-deps-${{ runner.os }}-
 
       - name: Incremental build of Entrant.Main
         shell: bash
@@ -74,24 +81,44 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           lake --wfail build ShorECDLP.Submission.Entrant.Main
 
-      - name: Save incremental Entrant cache
-        if: always()
+      - name: Save incremental Entrant deps cache
+        if: always() && steps.cache-entrant.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             .lake/build/lib/lean/ShorECDLP/Submission/Entrant
             .lake/build/ir/ShorECDLP/Submission/Entrant
-          key: lean-entrant-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean') }}-${{ github.run_id }}
+          key: lean-entrant-deps-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean') }}
 
-      - name: Check axioms on Entrant.certificate
+      - name: Check axioms and write scoreboard summary
         shell: bash
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
-          lake env lean --stdin <<'LEAN'
+          AXIOMS=$(lake env lean --stdin <<'LEAN'
           import ShorECDLP.Submission.Entrant.Main
           #print axioms ShorECDLP.Entrant.certificate
-          #check (ShorECDLP.Entrant.bounds)
           LEAN
+          )
+          echo "$AXIOMS"
+          python3 - "$AXIOMS" <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          axioms = sys.argv[1].strip()
+          text = Path("ShorECDLP/Submission/Entrant/Main.lean").read_text(encoding="utf-8")
+          m = re.search(r"namespace ShorECDLP\.Entrant\b.*?def bounds\s*:\s*Bounds\s*:=\s*⟨\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*⟩", text, re.S)
+          summary = ["### ShorECDLP Fast Check Summary", ""]
+          if m:
+              q, t, meas = map(int, m.groups())
+              summary.append(f"- **Qubits:** `{q:,}`")
+              summary.append(f"- **T-model:** `{t:,}`")
+              summary.append(f"- **Measurements:** `{meas:,}`")
+              summary.append(f"- **Score (Q × T):** **`{q * t:,}`**")
+          else:
+              summary.append("- Could not parse `ShorECDLP.Entrant.bounds` from `Main.lean`.")
+          summary.extend(["", "```text", axioms, "```"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(summary) + "\n")
+          PY
 
       - name: Optional Yukon submit
         if: github.event_name == 'workflow_dispatch' && inputs.submit == true
