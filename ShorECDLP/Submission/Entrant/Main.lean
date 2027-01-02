@@ -3316,7 +3316,7 @@ theorem strong_success27Cat (Q : Point) (d : Nat) (hn : Q ≠ 0) (hd : Q = d •
   have hneighbor : 1 - (999631571 / 10000000000 : ℝ) ^ 2 ≤ Instrument.bornMass
       ((program27Cat.instantiate (readConstant coefficientAt27 Q) Fin.elim0).run.filter
         (fun b => fineEvent27Cat (pairRecovered28 d) b.history)) (ket zeroBasisState) := by
-    have hideal_succ : (99998504 / 100000000 : ℝ) ≤ windowedEventMass3 Q zeroBasisState 256 207 (pairRecovered28 d) := by
+    have hideal_succ : (99998504078 / 100000000000 : ℝ) ≤ windowedEventMass3 Q zeroBasisState 256 207 (pairRecovered28 d) := by
       rw [windowedEventMass3_distribution Q d hd zeroBasisState 256 207]
       exact Window3Pi32.sine3Pi32_pair_success_256_207_tight28 Q d hn hd
     have hideal_compl : windowedEventMass3 Q zeroBasisState 256 207 (pairRecovered28 d) +
