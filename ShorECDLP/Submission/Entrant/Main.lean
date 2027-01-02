@@ -6728,6 +6728,403 @@ theorem trimOpt_certificate27Cat
     (hbase.resources Q).2.2.trans ShorECDLP.Entrant.Schedule27.source27Cat_cursor_le
   exact ⟨hq, trimmed27Cat_tCount_opt Q, hm⟩
 
+/-! ## Drop25: self-contained helper pass for dropping `k = 25` phase gates (cost `2 * Trim18.unit26` each). -/
+
+def extraGate25 : Gate → Bool
+  | .P _ k _ => decide (k = 25)
+  | _ => false
+def dropN25 {n s e : Nat} : Nat → Straight n s e → Straight n s e
+  | 0, p => p
+  | _ + 1, .done => .done
+  | k + 1, .gate (.literal g) p =>
+      if extraGate25 g then dropN25 k p else .gate (.literal g) (dropN25 (k + 1) p)
+  | k + 1, .gate (.whenBit r v g) p =>
+      if extraGate25 g then dropN25 k p else .gate (.whenBit r v g) (dropN25 (k + 1) p)
+  | k + 1, .recordGate i v g p =>
+      if extraGate25 g then dropN25 k p else .recordGate i v g (dropN25 (k + 1) p)
+  | k + 1, .measure w p => .measure w (dropN25 (k + 1) p)
+
+theorem dropN25_zero {n s e : Nat} (p : Straight n s e) : dropN25 0 p = p := rfl
+
+theorem dropN25_wellFormed {n s e : Nat} (k : Nat) (p : Straight n s e) (hp : p.WellFormed) :
+    (dropN25 k p).WellFormed := by
+  induction p generalizing k with
+  | done => cases k <;> trivial
+  | measure w p ih =>
+    cases k with
+    | zero => exact hp
+    | succ k => exact ih (k + 1) hp
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => exact hp
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simpa [dropN25, hg] using ih k hp.2
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+        exact ⟨hp.1, ih (k + 1) hp.2⟩
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => exact hp
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simpa [dropN25, hg] using ih k hp.2
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+          exact ⟨hp.1, ih (k + 1) hp.2⟩
+    | whenBit r v g =>
+      cases k with
+      | zero => exact hp
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simpa [dropN25, hg] using ih k hp.2
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+          exact ⟨hp.1, ih (k + 1) hp.2⟩
+
+theorem dropN25_within {n s e : Nat} (k : Nat) (p : Straight n s e) (ws : List Wire)
+    (hp : Within ws p) : Within ws (dropN25 k p) := by
+  induction p generalizing k with
+  | done => cases k <;> trivial
+  | measure w p ih =>
+    cases k with
+    | zero => exact hp
+    | succ k => exact ⟨hp.1, ih (k + 1) hp.2⟩
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => exact hp
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simpa [dropN25, hg] using ih k hp.2
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+        exact ⟨hp.1, ih (k + 1) hp.2⟩
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => exact hp
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simpa [dropN25, hg] using ih k hp.2
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+          exact ⟨hp.1, ih (k + 1) hp.2⟩
+    | whenBit r v g =>
+      cases k with
+      | zero => exact hp
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simpa [dropN25, hg] using ih k hp.2
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte]
+          exact ⟨hp.1, ih (k + 1) hp.2⟩
+
+theorem dropN25_slots {n s e : Nat} (k : Nat) (p : Straight n s e) :
+    (dropN25 k p).gateSlots ≤ p.gateSlots := by
+  induction p generalizing k with
+  | done => cases k <;> exact le_rfl
+  | measure w p ih =>
+    cases k with
+    | zero => exact le_rfl
+    | succ k => exact ih (k + 1)
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => exact le_rfl
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simp only [dropN25, hg, ↓reduceIte, Straight.gateSlots]
+        exact (ih k).trans (Nat.le_add_left _ _)
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.gateSlots]
+        exact Nat.add_le_add_left (ih (k + 1)) 1
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => exact le_rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [dropN25, hg, ↓reduceIte, Straight.gateSlots]
+          exact (ih k).trans (Nat.le_add_left _ _)
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.gateSlots]
+          exact Nat.add_le_add_left (ih (k + 1)) 1
+    | whenBit r v g =>
+      cases k with
+      | zero => exact le_rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [dropN25, hg, ↓reduceIte, Straight.gateSlots]
+          exact (ih k).trans (Nat.le_add_left _ _)
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.gateSlots]
+          exact Nat.add_le_add_left (ih (k + 1)) 1
+
+theorem dropN25_t {n s e : Nat} (k : Nat) (p : Straight n s e)
+    (read : ConstantBit n → Bool) (history : Fin s → Bool) :
+    ((dropN25 k p).instantiate read history).tCount ≤ (p.instantiate read history).tCount := by
+  induction p generalizing k with
+  | done => cases k <;> exact le_rfl
+  | measure w p ih =>
+    cases k with
+    | zero => exact le_rfl
+    | succ k =>
+      simp only [dropN25, Straight.instantiate, AdaptiveCircuit.tCount]
+      exact max_le_max (ih (k + 1) _) (ih (k + 1) _)
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => exact le_rfl
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · simp only [dropN25, hg, ↓reduceIte, Straight.instantiate, AdaptiveCircuit.tCount]
+        have := ih k history
+        split_ifs <;> omega
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.instantiate,
+          AdaptiveCircuit.tCount]
+        have := ih (k + 1) history
+        split_ifs <;> omega
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => exact le_rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [dropN25, hg, ↓reduceIte, Straight.instantiate, AdaptiveCircuit.tCount]
+          have := ih k history
+          omega
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.instantiate,
+            AdaptiveCircuit.tCount]
+          have := ih (k + 1) history
+          omega
+    | whenBit r v g =>
+      cases k with
+      | zero => exact le_rfl
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · simp only [dropN25, hg, ↓reduceIte, Straight.instantiate, AdaptiveCircuit.tCount,
+            TemplateGate.instantiate]
+          have := ih k history
+          split_ifs <;> omega
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.instantiate,
+            TemplateGate.instantiate]
+          have := ih (k + 1) history
+          split_ifs <;> omega
+
+theorem chargedExtra25_sqrt {n s e} (read : ConstantBit n → Bool)
+    (p : Straight n s e) (history : Fin s → Bool) (psi : State)
+    (accept : (Fin e → Bool) → Bool) (hp : p.WellFormed)
+    (g : Gate) (hg : extraGate25 g = true) :
+    Real.sqrt (expectation read p history psi accept) ≤
+      Real.sqrt (expectation read p history (applyGate g psi) accept) +
+        (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+  cases g with
+  | X _ => simp [extraGate25] at hg
+  | H _ => simp [extraGate25] at hg
+  | CX _ _ => simp [extraGate25] at hg
+  | CCX _ _ _ => simp [extraGate25] at hg
+  | P dir k t =>
+    simp only [extraGate25, decide_eq_true_eq] at hg
+    have hk : k = 25 := hg
+    subst hk
+    have ha : (phaseAngle dir 25 / 2) ^ 2 ≤ (2 * Trim18.unit26) ^ 2 := by
+      have hpi := Real.pi_lt_d6
+      have hb : 2 * Real.pi / (2 : ℝ) ^ 25 / 2 ≤
+          2 * ((6283186 / 1000000 : ℝ) / (2 : ℝ) ^ 27) := by
+        unfold Trim18.unit26 at *
+        have hpow : (2 : ℝ) ^ 27 = 4 * (2 : ℝ) ^ 25 := by norm_num
+        rw [hpow]
+        linarith
+      have hz : 0 ≤ 2 * Real.pi / (2 : ℝ) ^ 25 / 2 := by positivity
+      cases dir <;> simp only [phaseAngle, neg_div, neg_sq, Trim18.unit26] <;> nlinarith
+    have hw : Complex.normSq (Complex.exp (Complex.I * ((-(phaseAngle dir 25 / 2) : ℝ) : ℂ))) = 1 := by
+      rw [Complex.normSq_eq_norm_sq, Complex.norm_exp]; simp
+    let phi := Complex.exp (Complex.I * ((-(phaseAngle dir 25 / 2) : ℝ) : ℂ)) •
+      applyGate (.P dir 25 t) psi
+    have hphi : expectation read p history phi accept =
+        expectation read p history (applyGate (.P dir 25 t) psi) accept := by
+      simp only [phi, AndGadget.expectation_smul, hw, one_mul]
+    have hdiff : normSq (psi - phi) ≤ (2 * Trim18.unit26) ^ 2 * normSq psi := by
+      have hneg : psi - phi = -(phi - psi) := by abel
+      rw [hneg, normSq_neg]
+      exact (phase_centered_mass dir 25 t psi).trans
+        (mul_le_mul_of_nonneg_right ha (mass_nonneg psi))
+    have hsplit : psi = phi + (psi - phi) := by abel
+    have hadd := expectation_sqrt_add read p history phi (psi - phi) accept
+    rw [← hsplit, hphi] at hadd
+    have hrem : Real.sqrt (expectation read p history (psi - phi) accept) ≤
+        (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+      have hle := (expectation_le_mass read p history (psi - phi) accept hp).trans hdiff
+      have hs := Real.sqrt_le_sqrt hle
+      have hu : 0 ≤ 2 * Trim18.unit26 := by unfold Trim18.unit26; positivity
+      rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hu] at hs
+      exact hs
+    linarith
+
+theorem dropN25_expectation_sqrt {n s e} (k : Nat) (read : ConstantBit n → Bool)
+    (p : Straight n s e) (history : Fin s → Bool) (psi : State)
+    (accept : (Fin e → Bool) → Bool) (hp : p.WellFormed) :
+    Real.sqrt (expectation read (dropN25 k p) history psi accept) ≤
+      Real.sqrt (expectation read p history psi accept) +
+        (k : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+  induction p generalizing k psi with
+  | done =>
+    cases k with
+    | zero => simp [dropN25_zero]
+    | succ k =>
+      simp only [dropN25, expectation]
+      have hcharge : 0 ≤ ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+        have hu : 0 ≤ 2 * Trim18.unit26 := by unfold Trim18.unit26; norm_num
+        exact mul_nonneg (mul_nonneg (Nat.cast_nonneg _) hu) (Real.sqrt_nonneg _)
+      split_ifs
+      · simpa using hcharge
+      · simpa using hcharge
+  | measure w p ih =>
+    cases k with
+    | zero => simp [dropN25_zero]
+    | succ k =>
+      have h0 := ih (k + 1) (Fin.lastCases false history) (xResetKraus w false psi) accept hp
+      have h1 := ih (k + 1) (Fin.lastCases true history) (xResetKraus w true psi) accept hp
+      have hm := normSq_xResetKraus_false_add_true w psi
+      set E0' := expectation read (dropN25 (k + 1) p) (Fin.lastCases false history)
+        (xResetKraus w false psi) accept
+      set E1' := expectation read (dropN25 (k + 1) p) (Fin.lastCases true history)
+        (xResetKraus w true psi) accept
+      set E0 := expectation read p (Fin.lastCases false history) (xResetKraus w false psi) accept
+      set E1 := expectation read p (Fin.lastCases true history) (xResetKraus w true psi) accept
+      set M0 := normSq (xResetKraus w false psi)
+      set M1 := normSq (xResetKraus w true psi)
+      have hE0' : 0 ≤ E0' := expectation_nonneg _ _ _ _ _
+      have hE1' : 0 ≤ E1' := expectation_nonneg _ _ _ _ _
+      have hE0 : 0 ≤ E0 := expectation_nonneg _ _ _ _ _
+      have hE1 : 0 ≤ E1 := expectation_nonneg _ _ _ _ _
+      have hM0 : 0 ≤ M0 := mass_nonneg _
+      have hM1 : 0 ≤ M1 := mass_nonneg _
+      have hsq0 : E0' ≤ (Real.sqrt E0 + ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M0) ^ 2 := by
+        have := pow_le_pow_left₀ (Real.sqrt_nonneg _) h0 2
+        rwa [Real.sq_sqrt hE0'] at this
+      have hsq1 : E1' ≤ (Real.sqrt E1 + ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M1) ^ 2 := by
+        have := pow_le_pow_left₀ (Real.sqrt_nonneg _) h1 2
+        rwa [Real.sq_sqrt hE1'] at this
+      simp only [dropN25, expectation]
+      have hsum : Real.sqrt (E0' + E1') ≤
+          Real.sqrt ((Real.sqrt E0 + ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M0) ^ 2 +
+            (Real.sqrt E1 + ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M1) ^ 2) :=
+        Real.sqrt_le_sqrt (add_le_add hsq0 hsq1)
+      have hmink := sqrt_sum_sq_add_two (Real.sqrt E0) (Real.sqrt E1)
+        (((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M0)
+        (((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M1)
+        (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+        (mul_nonneg (mul_nonneg (Nat.cast_nonneg _)
+          (by unfold Trim18.unit26; norm_num)) (Real.sqrt_nonneg _))
+        (mul_nonneg (mul_nonneg (Nat.cast_nonneg _)
+          (by unfold Trim18.unit26; norm_num)) (Real.sqrt_nonneg _))
+      have heq1 : Real.sqrt E0 ^ 2 + Real.sqrt E1 ^ 2 = E0 + E1 := by
+        rw [Real.sq_sqrt hE0, Real.sq_sqrt hE1]
+      have hc : 0 ≤ ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) := by
+        have hu : 0 ≤ 2 * Trim18.unit26 := by unfold Trim18.unit26; norm_num
+        exact mul_nonneg (Nat.cast_nonneg _) hu
+      have heq2 : Real.sqrt ((((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M0) ^ 2 +
+          (((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt M1) ^ 2) =
+          ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+        simp only [mul_pow, Real.sq_sqrt hM0, Real.sq_sqrt hM1]
+        rw [← mul_add, hm]
+        have hsq : ((k + 1 : Nat) : ℝ) ^ 2 * (2 * Trim18.unit26) ^ 2 =
+            (((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26)) ^ 2 := by ring
+        rw [hsq, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hc]
+      rw [heq1, heq2] at hmink
+      exact hsum.trans hmink
+  | recordGate i v g p ih =>
+    cases k with
+    | zero => simp [dropN25_zero]
+    | succ k =>
+      by_cases hg : extraGate25 g = true
+      · have hi := ih k history psi accept hp.2
+        have hs := chargedExtra25_sqrt read p history psi accept hp.2 g hg
+        simp only [dropN25, hg, ↓reduceIte, expectation]
+        have hk1 : ((k + 1 : Nat) : ℝ) = (k : ℝ) + 1 := by norm_num
+        have hmono :
+            (k : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) ≤
+              ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+          rw [hk1]
+          have hu : 0 ≤ 2 * Trim18.unit26 := by unfold Trim18.unit26; positivity
+          nlinarith [Real.sqrt_nonneg (normSq psi)]
+        by_cases hr : history i = v
+        · simp only [hr, ↓reduceIte, run_singleton]
+          rw [hk1]
+          nlinarith [Real.sqrt_nonneg (normSq psi),
+            show 0 ≤ 2 * Trim18.unit26 by unfold Trim18.unit26; positivity]
+        · simp only [hr, ↓reduceIte, Quantum.run_nil]
+          exact hi.trans (by linarith)
+      · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+        have hi := ih (k + 1) history
+          (Quantum.run (if history i = v then [g] else []) psi) accept hp.2
+        have hn : normSq (Quantum.run (if history i = v then [g] else []) psi) = normSq psi := by
+          apply normSq_run
+          split_ifs
+          · simpa [CircuitWellFormed] using hp.1
+          · simp [CircuitWellFormed]
+        rw [hn] at hi
+        simpa only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, expectation] using hi
+  | gate g p ih =>
+    cases g with
+    | literal g =>
+      cases k with
+      | zero => simp [dropN25_zero]
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · have hi := ih k history psi accept hp.2
+          have hs := chargedExtra25_sqrt read p history psi accept hp.2 g hg
+          simp only [dropN25, hg, ↓reduceIte, expectation, TemplateGate.instantiate, run_singleton]
+          have hk1 : ((k + 1 : Nat) : ℝ) = (k : ℝ) + 1 := by norm_num
+          rw [hk1]
+          nlinarith [Real.sqrt_nonneg (normSq psi),
+            show 0 ≤ 2 * Trim18.unit26 by unfold Trim18.unit26; positivity]
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          have hi := ih (k + 1) history (Quantum.run [g] psi) accept hp.2
+          have hn : normSq (Quantum.run [g] psi) = normSq psi := by
+            apply normSq_run; simpa [CircuitWellFormed] using hp.1
+          rw [hn] at hi
+          simpa only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, expectation,
+            TemplateGate.instantiate] using hi
+    | whenBit r v g =>
+      cases k with
+      | zero => simp [dropN25_zero]
+      | succ k =>
+        by_cases hg : extraGate25 g = true
+        · have hi := ih k history psi accept hp.2
+          have hs := chargedExtra25_sqrt read p history psi accept hp.2 g hg
+          simp only [dropN25, hg, ↓reduceIte, expectation, TemplateGate.instantiate]
+          have hk1 : ((k + 1 : Nat) : ℝ) = (k : ℝ) + 1 := by norm_num
+          have hmono :
+              (k : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) ≤
+                ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
+            rw [hk1]
+            have hu : 0 ≤ 2 * Trim18.unit26 := by unfold Trim18.unit26; positivity
+            nlinarith [Real.sqrt_nonneg (normSq psi)]
+          by_cases hr : read r = v
+          · simp only [hr, ↓reduceIte, run_singleton]
+            rw [hk1]
+            nlinarith [Real.sqrt_nonneg (normSq psi),
+              show 0 ≤ 2 * Trim18.unit26 by unfold Trim18.unit26; positivity]
+          · simp only [hr, ↓reduceIte, Quantum.run_nil]
+            exact hi.trans (by linarith)
+        · have hgf : extraGate25 g = false := Bool.eq_false_iff.mpr hg
+          have hi := ih (k + 1) history
+            (Quantum.run ((TemplateGate.whenBit r v g).instantiate read) psi) accept hp.2
+          have hn : normSq (Quantum.run ((TemplateGate.whenBit r v g).instantiate read) psi) =
+              normSq psi := by
+            apply normSq_template read (.whenBit r v g) hp.1 psi
+          rw [hn] at hi
+          simpa only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, expectation,
+            TemplateGate.instantiate] using hi
+
 end
 end ShorECDLP.Entrant.Opt
 
