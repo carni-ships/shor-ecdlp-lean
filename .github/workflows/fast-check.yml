@@ -76,12 +76,14 @@ jobs:
           key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
           restore-keys: |
             lean-entrant-deps-v2-${{ runner.os }}-
+            lean-entrant-deps-${{ runner.os }}-
 
       - name: Incremental build of Entrant.Main
         shell: bash
         run: |
+          set -o pipefail
           export PATH="$HOME/.elan/bin:$PATH"
-          lake --wfail build ShorECDLP.Submission.Entrant.Main
+          lake --wfail build ShorECDLP.Submission.Entrant.Main 2>&1 | tee /tmp/lean-build.log
 
       - name: Save incremental Entrant deps cache
         if: always() && steps.cache-entrant.outputs.cache-hit != 'true'
@@ -93,6 +95,22 @@ jobs:
             .lake/build/lib/lean/ShorECDLP/Submission/«2607_13816»
             .lake/build/ir/ShorECDLP/Submission/«2607_13816»
           key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
+
+      - name: Write failure summary on error
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "### Build Failure Summary"
+            echo ""
+            if [ -f /tmp/lean-build.log ]; then
+              echo '```text'
+              grep -n -m 40 -C 4 "error:" /tmp/lean-build.log || tail -n 80 /tmp/lean-build.log
+              echo '```'
+            else
+              echo "No /tmp/lean-build.log file found."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check axioms and write scoreboard summary
         shell: bash
