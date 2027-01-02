@@ -6744,7 +6744,7 @@ def dropN25 {n s e : Nat} : Nat → Straight n s e → Straight n s e
       if extraGate25 g then dropN25 k p else .recordGate i v g (dropN25 (k + 1) p)
   | k + 1, .measure w p => .measure w (dropN25 (k + 1) p)
 
-theorem dropN25_zero {n s e : Nat} (p : Straight n s e) : dropN25 0 p = p := rfl
+theorem dropN25_zero {n s e : Nat} (p : Straight n s e) : dropN25 0 p = p := by cases p with | done => rfl | gate g _ => cases g <;> rfl | recordGate _ _ _ _ => rfl | measure _ _ => rfl
 
 theorem dropN25_wellFormed {n s e : Nat} (k : Nat) (p : Straight n s e) (hp : p.WellFormed) :
     (dropN25 k p).WellFormed := by
@@ -6915,7 +6915,7 @@ theorem dropN25_t {n s e : Nat} (k : Nat) (p : Straight n s e)
           simp only [dropN25, hgf, Bool.false_eq_true, ↓reduceIte, Straight.instantiate,
             TemplateGate.instantiate]
           have := ih (k + 1) history
-          split_ifs <;> omega
+          split_ifs <;> simp [AdaptiveCircuit.tCount] <;> omega
 
 theorem chargedExtra25_sqrt {n s e} (read : ConstantBit n → Bool)
     (p : Straight n s e) (history : Fin s → Bool) (psi : State)
@@ -7035,7 +7035,7 @@ theorem dropN25_expectation_sqrt {n s e} (k : Nat) (read : ConstantBit n → Boo
           ((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26) * Real.sqrt (normSq psi) := by
         simp only [mul_pow, Real.sq_sqrt hM0, Real.sq_sqrt hM1]
         rw [← mul_add, hm]
-        have hsq : ((k + 1 : Nat) : ℝ) ^ 2 * (2 * Trim18.unit26) ^ 2 =
+        have hsq : ((k + 1 : Nat) : ℝ) ^ 2 * (2 ^ 2 * Trim18.unit26 ^ 2) =
             (((k + 1 : Nat) : ℝ) * (2 * Trim18.unit26)) ^ 2 := by ring
         rw [hsq, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hc]
       rw [heq1, heq2] at hmink
