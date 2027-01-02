@@ -17,7 +17,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-         gh api repos/Layr-Labs/shor-ecdlp-lean/commits/master > /tmp/up_commit.json 
+          gh api repos/Layr-Labs/shor-ecdlp-lean/commits/master > /tmp/up_commit.json 
           gh api -H "Accept: application/vnd.github.raw" repos/Layr-Labs/shor-ecdlp-lean/contents/ShorECDLP/Submission/Entrant/Main.lean?ref=master > /tmp/up_main.lean
           python3 - <<'PY'
           import json, os, re
