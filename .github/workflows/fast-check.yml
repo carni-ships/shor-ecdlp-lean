@@ -1,0 +1,108 @@
+name: Fast Incremental Check
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Submit via yukon CLI after build passes (requires YUKON_API_KEY secret)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: fast-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Add 16G swapfile
+        run: |
+          sudo fallocate -l 16G /swapfile2
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
+          free -h
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore setup cache (elan, Mathlib, trusted .oleans)
+        id: cache-setup
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            ~/.cache/mathlib
+            .lake/packages
+            .lake/build
+            .lake/trusted-oleans.sha256
+          key: lean-setup-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+          restore-keys: |
+            lean-setup-${{ runner.os }}-
+
+      - name: Run setup if cache missed
+        if: steps.cache-setup.outputs.cache-hit != 'true'
+        run: |
+          chmod +x setup.sh
+          ./setup.sh
+
+      - name: Restore incremental Entrant cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .lake/build/lib/lean/ShorECDLP/Submission/Entrant
+            .lake/build/ir/ShorECDLP/Submission/Entrant
+          key: lean-entrant-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean') }}
+          restore-keys: |
+            lean-entrant-${{ runner.os }}-
+
+      - name: Incremental build of Entrant.Main
+        shell: bash
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake --wfail build ShorECDLP.Submission.Entrant.Main
+
+      - name: Save incremental Entrant cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .lake/build/lib/lean/ShorECDLP/Submission/Entrant
+            .lake/build/ir/ShorECDLP/Submission/Entrant
+          key: lean-entrant-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean') }}-${{ github.run_id }}
+
+      - name: Check axioms on Entrant.certificate
+        shell: bash
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake env lean --stdin <<'LEAN'
+          import ShorECDLP.Submission.Entrant.Main
+          #print axioms ShorECDLP.Entrant.certificate
+          #check (ShorECDLP.Entrant.bounds)
+          LEAN
+
+      - name: Optional Yukon submit
+        if: github.event_name == 'workflow_dispatch' && inputs.submit == true
+        env:
+          YUKON_API_KEY: ${{ secrets.YUKON_API_KEY }}
+        run: |
+          if [ -z "$YUKON_API_KEY" ]; then
+            echo "Missing YUKON_API_KEY repo secret" >&2
+            exit 1
+          fi
+          curl -fsSL https://api.yukon.org/yukon/install.sh | sh
+          export PATH="$HOME/.local/bin:$HOME/.yukon/bin:$PATH"
+          yukon login "$YUKON_API_KEY"
+          yukon submit --track lean
