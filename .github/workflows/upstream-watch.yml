@@ -1,4 +1,4 @@
-name: Upstream #1 Watch
+name: "Upstream #1 Watch"
 
 on:
   schedule:
@@ -17,9 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          UP_JSON=$(gh api repos/Layr-Labs/shor-ecdlp-lean/commits/master)
-          UP_MAIN=$(gh api -H "Accept: application/vnd.github.raw" repos/Layr-Labs/shor-ecdlp-lean/contents/ShorECDLP/Submission/Entrant/Main.lean?ref=master)
-          export UP_JSON UP_MAIN
+         gh api repos/Layr-Labs/shor-ecdlp-lean/commits/master > /tmp/up_commit.json 
+          gh api -H "Accept: application/vnd.github.raw" repos/Layr-Labs/shor-ecdlp-lean/contents/ShorECDLP/Submission/Entrant/Main.lean?ref=master > /tmp/up_main.lean
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
@@ -32,12 +31,12 @@ jobs:
               )
               return tuple(map(int, m.groups())) if m else None
 
-          commit = json.loads(os.environ["UP_JSON"])
+          commit = json.loads(Path("/tmp/up_commit.json").read_text(encoding="utf-8"))
           sha = commit["sha"][:7]
           msg = commit["commit"]["message"].splitlines()[0]
           date = commit["commit"]["committer"]["date"]
 
-          up_b = parse_bounds(os.environ["UP_MAIN"])
+          up_b = parse_bounds(Path("/tmp/up_main.lean").read_text(encoding="utf-8"))
           fork_b = parse_bounds(Path("ShorECDLP/Submission/Entrant/Main.lean").read_text(encoding="utf-8"))
 
           lines = [
