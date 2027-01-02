@@ -71,9 +71,11 @@ jobs:
           path: |
             .lake/build/lib/lean/ShorECDLP/Submission/Entrant
             .lake/build/ir/ShorECDLP/Submission/Entrant
-          key: lean-entrant-deps-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean') }}
+            .lake/build/lib/lean/ShorECDLP/Submission/«2607_13816»
+            .lake/build/ir/ShorECDLP/Submission/«2607_13816»
+          key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
           restore-keys: |
-            lean-entrant-deps-${{ runner.os }}-
+            lean-entrant-deps-v2-${{ runner.os }}-
 
       - name: Incremental build of Entrant.Main
         shell: bash
@@ -88,7 +90,9 @@ jobs:
           path: |
             .lake/build/lib/lean/ShorECDLP/Submission/Entrant
             .lake/build/ir/ShorECDLP/Submission/Entrant
-          key: lean-entrant-deps-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean') }}
+            .lake/build/lib/lean/ShorECDLP/Submission/«2607_13816»
+            .lake/build/ir/ShorECDLP/Submission/«2607_13816»
+          key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
 
       - name: Check axioms and write scoreboard summary
         shell: bash
