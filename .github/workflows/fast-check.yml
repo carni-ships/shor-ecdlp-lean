@@ -73,7 +73,9 @@ jobs:
             .lake/build/ir/ShorECDLP/Submission/Entrant
             .lake/build/lib/lean/ShorECDLP/Submission/«2607_13816»
             .lake/build/ir/ShorECDLP/Submission/«2607_13816»
-          key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
+            .lake/build/lib/lean/ShorECDLP/Framework/Quantum
+            .lake/build/ir/ShorECDLP/Framework/Quantum
+          key: lean-entrant-deps-v3-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean', 'ShorECDLP/Framework/Quantum/**/*.lean') }}
           restore-keys: |
             lean-entrant-deps-v2-${{ runner.os }}-
             lean-entrant-deps-${{ runner.os }}-
@@ -94,7 +96,9 @@ jobs:
             .lake/build/ir/ShorECDLP/Submission/Entrant
             .lake/build/lib/lean/ShorECDLP/Submission/«2607_13816»
             .lake/build/ir/ShorECDLP/Submission/«2607_13816»
-          key: lean-entrant-deps-v2-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean') }}
+            .lake/build/lib/lean/ShorECDLP/Framework/Quantum
+            .lake/build/ir/ShorECDLP/Framework/Quantum
+          key: lean-entrant-deps-v3-${{ runner.os }}-${{ hashFiles('ShorECDLP/Submission/Entrant/**/*.lean', '!ShorECDLP/Submission/Entrant/Main.lean', 'ShorECDLP/Submission/«2607_13816»/**/*.lean', 'ShorECDLP/Framework/Quantum/**/*.lean') }}
 
       - name: Write failure summary on error
         if: failure()
